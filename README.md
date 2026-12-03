@@ -1,5 +1,17 @@
 # wfc-adodb
 
+
+## Current compatibility status
+
+Version 0.4.0. The library implements a SQLite-backed core, ODBC support and
+late-bound COM. Some methods return unsupported errors; Microsoft dual-
+interface vtables and connection-point events are absent. Provider coverage
+and VB6 client compatibility remain limited.
+
+See the [completion plan](COMPLETION-PLAN.md) for milestones, increments,
+evidence and exit criteria. The plan is proposed; unchecked work and
+reference behavior are not yet verified.
+
 ADODB for WFC, implemented as an interposer over SQLite. A Visual Basic 6
 program that asks for `ADODB.Connection`, `ADODB.Command` or `ADODB.Recordset`
 is answered from a SQLite database instead of the Microsoft data access
