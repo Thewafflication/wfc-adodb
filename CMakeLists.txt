@@ -242,12 +242,12 @@ if(BUILD_TESTING AND WFC_BUILD_TESTS)
     )
     set_tests_properties(
       ${WFC_ADODB_TEST_PREFIX}TC-0002-adodb-odbc
-      PROPERTIES LABELS "unit;adodb;odbc" TIMEOUT 120
+      PROPERTIES LABELS "unit;adodb;odbc" TIMEOUT 120 SKIP_RETURN_CODE 77
     )
   endif()
   if(WIN32 AND WFC_ADODB_SHARED)
     add_executable(adodb_dll_test tests/adodb_dll_test.cpp)
-    target_link_libraries(adodb_dll_test PRIVATE ole32 oleaut32 version)
+    target_link_libraries(adodb_dll_test PRIVATE advapi32 ole32 oleaut32 version)
     add_dependencies(adodb_dll_test wfc_adodb_dll)
     target_compile_features(adodb_dll_test PRIVATE cxx_std_20)
     if(COMMAND wfc_enable_strict_warnings)

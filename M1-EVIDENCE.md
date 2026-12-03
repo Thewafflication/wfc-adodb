@@ -4,24 +4,31 @@
 
 ## Scope and evidence
 
-The candidate reference is MSADO15.DLL 6.1 / ADO 2.8+, but provider and
-client scope have not been approved. The SQLite core, Windows/Wine ODBC and
-late-bound COM are distinct paths. TC-0001 exercises the core; TC-0002 covers
-ODBC; TC-0003 exercises the DLL, including Clone and XML file persistence.
-These cases are implementation evidence, not Microsoft differential evidence.
-Microsoft dual-interface clients and connection-point events are unsupported;
-actual VB6 and additional ODBC providers remain to be tested. The library has
-no established requirement identifiers yet; define those in M1.2 after the
-scope decision rather than treating this inventory as requirements.
+The first differential baseline is Microsoft ADO type library 6.1
+(`{B691E011-1797-432E-907A-4D8C69339129}`) on Windows x64. The local
+Microsoft `msado15.dll` is file version 10.0.26100.5074 with SHA-256
+`DD30EEA1494E8C26C26B951E5BBE359B900EA27BB685902EA88E3D19D141A79D`.
+The first provider fixture uses the Access ODBC driver, file version
+16.0.20625.20044 on this host. SQLite is the native WFC backend and has its
+own behavior baseline, including SQLite SQL syntax.
+
+The first pass covers WFC source programs and standalone late-bound COM.
+Microsoft dual-interface clients, connection-point events, VB6 client
+verification, and other ODBC providers are open. The local reference
+identities describe the planned comparison environment. Existing tests
+exercise WFC's implementation. See the [requirements](requirements/README.md)
+for stable IDs and the [IDL](src/adodb.idl) for the full dispatch inventory.
 
 ## Candidate evidence by path
 
 | Path | Existing evidence | Remaining decision or gap |
 | --- | --- | --- |
-| SQLite core | TC-0001 | Reference parity and scope |
-| ODBC | TC-0002 | Supported provider matrix |
-| Late-bound COM | TC-0003 | VB6 and reference client coverage |
-| Microsoft dual interfaces and events | Not implemented | Scope decision |
+| SQLite core and cursors | REQ-0001, REQ-0002, TC-0001 | Boundary and error comparisons |
+| Windows Access ODBC | REQ-0003, TC-0002 | Compare with ADO through the same driver |
+| Winelib ODBC and other drivers | Backend implementation | Provider and runner coverage |
+| Late-bound COM | REQ-0004, TC-0003 | Compare by member and verify VB6 |
+| WFC source integration | REQ-0005 | Evidence for interpreter and native execution |
+| Microsoft dual interfaces and events | Open scope decision | Requires separate requirements |
 
 ## Remaining M1 work
 

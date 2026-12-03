@@ -203,6 +203,13 @@ void check_members(IDispatch* object, const char* label) {
     check(missing == 0, label);
 }
 
+LSTATUS user_connection_registration() {
+    DWORD size = 0;
+    return RegGetValueW(HKEY_CURRENT_USER,
+                        L"Software\\Classes\\WFC.ADODB.Connection\\CLSID",
+                        nullptr, RRF_RT_REG_SZ, nullptr, nullptr, &size);
+}
+
 IDispatch* create(const wchar_t* progid) {
     IDispatch* object = nullptr;
     CLSID clsid{};
@@ -256,6 +263,8 @@ int main(int argc, char** argv) {
     SetEnvironmentVariableW(L"WFC_REGISTER_SCOPE", L"user");
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     check(reg != nullptr && SUCCEEDED(reg()), "DllRegisterServer succeeds");
+    check(user_connection_registration() == ERROR_SUCCESS,
+          "registration writes the per-user Connection ProgID");
 
     IDispatch* connection = create(L"WFC.ADODB.Connection");
     check(connection != nullptr, "ADODB.Connection is created through COM");
@@ -701,9 +710,11 @@ int main(int argc, char** argv) {
 
     check(unreg != nullptr && SUCCEEDED(unreg()),
           "DllUnregisterServer succeeds");
-    CLSID gone{};
-    check(FAILED(CLSIDFromProgID(L"WFC.ADODB.Connection", &gone)),
-          "the ProgID is gone after unregistering");
+    // A machine-wide installation can still resolve through HKCR.
+    const LSTATUS registration = user_connection_registration();
+    check(registration == ERROR_FILE_NOT_FOUND ||
+              registration == ERROR_PATH_NOT_FOUND,
+          "unregistering removes the per-user Connection ProgID");
     CoUninitialize();
 
     if (failures == 0) {

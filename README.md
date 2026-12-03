@@ -8,6 +8,7 @@ late-bound COM. Some methods return unsupported errors; Microsoft dual-
 interface vtables and connection-point events are absent. Provider coverage
 and VB6 client compatibility remain limited.
 
+The [requirements](requirements/README.md) map each supported path to tests.
 See the [completion plan](COMPLETION-PLAN.md) for milestones, increments,
 evidence and exit criteria; the [M1 evidence inventory](M1-EVIDENCE.md)
 records current requirements, tests and open baseline questions. The plan is

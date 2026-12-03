@@ -23,7 +23,7 @@ change with requirements, tests and evidence updated together.
 
 ### M1: Scope and requirements
 
-- [ ] **M1.1** Choose reference ADO versions and provider/client combinations
+- [x] **M1.1** Choose reference ADO versions and provider/client combinations
   to support.
 - [ ] **M1.2** Create stable requirements and inventory members, errors,
   providers and hosting paths.

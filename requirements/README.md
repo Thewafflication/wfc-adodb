@@ -1,0 +1,58 @@
+# ADODB compatibility requirements
+
+These identifiers track the initial compatibility scope. The tests listed
+exercise WFC's implementation. Microsoft differential tests are tracked in
+the [completion plan](../COMPLETION-PLAN.md).
+
+### REQ-0001 — SQLite connection and execution
+
+The core shall open SQLite files and in-memory databases, execute positional
+parameters, report affected rows and errors, and support transactions with
+nested savepoints. SQL syntax and results follow SQLite for this backend.
+
+Evidence: [TC-0001](../tests/adodb_test.cpp) exercises connection state,
+execution, parameter types, affected rows, errors and transactions.
+
+### REQ-0002 — Recordsets and updates
+
+The core shall support disconnected recordsets and static query cursors with
+field metadata and navigation. Updates through an optimistic lock shall
+write through for supported single-table SQLite queries. Read-only results
+shall refuse writes. Document the supported SQL shapes and cursor limits.
+
+Evidence: [TC-0001](../tests/adodb_test.cpp) exercises cursor behavior and
+recordset mutations. [TC-0003](../tests/adodb_dll_test.cpp) covers the
+late-bound recordset and persistence paths.
+
+### REQ-0003 — ODBC provider path
+
+The Windows ODBC backend shall use the selected driver for execution, type
+conversion and error reporting. The initial conformance fixture shall use a
+local Access database. Driver and database support claims shall identify a
+tested combination and its limitations.
+
+Evidence: [TC-0002](../tests/adodb_odbc_test.cpp) covers Access execution and
+data round trips when it can create an Access fixture.
+
+### REQ-0004 — Late-bound COM and registration
+
+The shared library shall activate its documented COM classes by WFC
+identifiers, support opt-in Microsoft identifiers with restoration on
+unregister, and keep its dispatch member identities aligned with the ADO 6.1
+inventory. Document unsupported calls and their errors. The working scope is
+late-bound COM. Early-bound Microsoft interfaces and connection-point events
+remain scope decisions.
+
+Evidence: [TC-0003](../tests/adodb_dll_test.cpp) covers activation, dispatch
+and supported behavior. [The IDL](../src/adodb.idl) inventories declared
+classes, names, dispatch IDs and signatures.
+
+### REQ-0005 — WFC source integration
+
+WFC source programs shall be able to construct the documented ADODB classes
+through the interpreter and native runtime. Record behavior and evidence by
+host, since WFC's in-process classes and the standalone COM server use
+different bindings.
+
+Evidence: WFC integration is documented in the [README](../README.md).
+End-to-end evidence for each supported binding is an open item.

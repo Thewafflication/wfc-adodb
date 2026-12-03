@@ -47,9 +47,9 @@ int main() {
     const std::string attributes = "CREATE_DBV12=" + file + '\0';
     if (SQLConfigDataSource(nullptr, ODBC_ADD_DSN, driver.c_str(),
                             attributes.c_str()) == FALSE) {
-        std::cout << "SKIP: no Access ODBC driver here\n";
+        std::cout << "SKIP: cannot create the Access ODBC fixture\n";
         std::filesystem::remove_all(folder);
-        return 0;
+        return failures == 0 ? 77 : 1;
     }
 
     Connection cn;
