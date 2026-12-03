@@ -9,8 +9,9 @@ interface vtables and connection-point events are absent. Provider coverage
 and VB6 client compatibility remain limited.
 
 See the [completion plan](COMPLETION-PLAN.md) for milestones, increments,
-evidence and exit criteria. The plan is proposed; unchecked work and
-reference behavior are not yet verified.
+evidence and exit criteria; the [M1 evidence inventory](M1-EVIDENCE.md)
+records current requirements, tests and open baseline questions. The plan is
+proposed; unchecked work and reference behavior are not yet verified.
 
 ADODB for WFC, implemented as an interposer over SQLite. A Visual Basic 6
 program that asks for `ADODB.Connection`, `ADODB.Command` or `ADODB.Recordset`
@@ -43,7 +44,9 @@ SQLite-backed classes in the interpreter and in compiled programs.
 | Updating a query result: `rs.Open "select ... from t", cn, , adLockOptimistic` (a bare table name works too) writes `Update`, `AddNew` and `Delete` to the table at once | done for a SELECT of plain columns from one table (WHERE, ORDER BY, LIMIT allowed); joins, expressions, grouping and views stay read-only; `cn.Execute` results stay read-only, as in ADO; SQLite only |
 | `CreateObject("ADODB.*")` binding in the interpreter and in native programs | done |
 | `msado15.dll`, a COM server (see below) | done: Connection, Recordset, Command, Fields, Field, Parameters, Parameter, late-bound |
-| Batch updates (`UpdateBatch`), `Clone`, `Save`/`Load`, shaped recordsets, server cursors | not planned |
+| Late-bound COM: `Clone`, XML `Save` and file `Open` | implemented; see COM server below |
+| `UpdateBatch` | COM method is a no-op; changes apply immediately |
+| Binary ADTG persistence, shaped recordsets, server cursors | not supported |
 
 ## The COM server (`msado15.dll`)
 
