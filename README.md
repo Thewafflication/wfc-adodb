@@ -78,6 +78,11 @@ not offer is the vtable of ADO's dual interfaces: a program built against
 Microsoft's `msado15.dll` type library calls through the vtable and cannot use
 this one, and there are no connection-point events (`WithEvents`).
 
+A standalone COM Recordset opened from its own Fields reports a client-side
+static cursor and defaults to batch optimistic locking. An explicit
+read-only lock prevents updates. While the disconnected Recordset is open,
+its cursor and lock settings cannot be changed.
+
 Behaviour worth knowing: `Errors` and `Properties` (a few properties of a
 connection) work; `Clone`, `Requery`, paging (`PageSize`, `AbsolutePage`,
 `PageCount`), `EditMode`, `Status`, `GetRows`, `GetString` and `Find` work;

@@ -18,7 +18,10 @@ execution, parameter types, affected rows, errors and transactions.
 The core shall support disconnected recordsets and static query cursors with
 field metadata and navigation. Updates through an optimistic lock shall
 write through for supported single-table SQLite queries. Read-only results
-shall refuse writes. Document the supported SQL shapes and cursor limits.
+shall refuse writes. A COM Recordset opened from its own Fields shall
+report a static client-side cursor, use batch optimistic locking by default,
+and honor an explicit read-only lock. While open, its cursor and lock
+settings are read-only. Document the supported SQL shapes and cursor limits.
 
 Evidence: [TC-0001](../tests/adodb_test.cpp) exercises cursor behavior and
 recordset mutations. [TC-0003](../tests/adodb_dll_test.cpp) covers the

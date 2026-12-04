@@ -117,7 +117,7 @@ void RecordsetObj::need_record() const {
 
 void RecordsetObj::need_editable() const {
     need_open();
-    if (!set->editable()) {
+    if (!set->editable() || (disconnected && lock_type == 1)) {
         throw ComError{3251, kReadOnlyText};
     }
 }
@@ -438,6 +438,18 @@ const Table<FieldsObj>& FieldsObj::members() {
 
 namespace {
 
+// A rowset opened from its own Fields uses a client-side static cursor.
+constexpr long kUseClient = 3;
+constexpr long kOpenStatic = 3;
+constexpr long kLockPessimistic = 2;
+constexpr long kLockBatchOptimistic = 4;
+
+void need_disconnected_settings_closed(const RecordsetObj& s) {
+    if (s.disconnected && s.set->state() != adStateClosed) {
+        throw ComError{3705, kOpenText};
+    }
+}
+
 void open_recordset(RecordsetObj& s, Call& c) {
     if (s.set->state() != adStateClosed) {
         throw ComError{3705, kOpenText};
@@ -445,13 +457,19 @@ void open_recordset(RecordsetObj& s, Call& c) {
     if (c.to_long(2, -1) >= 0) {
         s.cursor_type = c.to_long(2, 0);
     }
-    if (c.to_long(3, -1) >= 0) {
-        s.lock_type = c.to_long(3, s.lock_type);
+    if (const long lock = c.to_long(3, -1); lock >= 0) {
+        s.lock_type = lock;
+        s.lock_type_requested = true;
     }
     const long options = c.to_long(4, -1);
     if (!c.has(0) && s.source.empty()) {
         if (!s.set->open_empty()) {
             throw ComError{3705, kOpenText};
+        }
+        s.disconnected = true;
+        s.cursor_location = kUseClient;
+        if (!s.lock_type_requested) {
+            s.lock_type = kLockBatchOptimistic;
         }
         return;
     }
@@ -559,6 +577,12 @@ void make_clone(RecordsetObj& s, Call& c) {
         make_recordset(s.set->clone(), s.connection, s.native, s.lock_type);
     copy->source = s.source;
     copy->source_values = s.source_values;
+    if (s.disconnected) {
+        copy->disconnected = true;
+        copy->cursor_type = s.cursor_type;
+        copy->cursor_location = s.cursor_location;
+        copy->lock_type_requested = s.lock_type_requested;
+    }
     c.put_object(static_cast<IDispatch*>(copy));
     copy->Release();
 }
@@ -639,8 +663,14 @@ const Table<RecordsetObj>& RecordsetObj::members() {
          }},
         {L"CacheSize", 1004, read_long(&RecordsetObj::cache_size),
          write_long(&RecordsetObj::cache_size, 1)},
-        {L"CursorType", 1005, read_long(&RecordsetObj::cursor_type),
-         write_long(&RecordsetObj::cursor_type)},
+        {L"CursorType", 1005,
+         [](RecordsetObj& s, Call& c) {
+             c.put_long(s.disconnected ? kOpenStatic : s.cursor_type);
+         },
+         [](RecordsetObj& s, Call& c) {
+             need_disconnected_settings_closed(s);
+             s.cursor_type = c.to_long(c.count() - 1, 0);
+         }},
         {L"EOF", 1006,
          [](RecordsetObj& s, Call& c) {
              s.need_open();
@@ -656,8 +686,18 @@ const Table<RecordsetObj>& RecordsetObj::members() {
              fields->Release();
          },
          write_item, true},
-        {L"LockType", 1008, read_long(&RecordsetObj::lock_type),
-         write_long(&RecordsetObj::lock_type, 1)},
+        {L"LockType", 1008,
+         [](RecordsetObj& s, Call& c) {
+             const long lock = s.disconnected && s.lock_type == kLockPessimistic
+                                   ? kLockBatchOptimistic
+                                   : s.lock_type;
+             c.put_long(lock);
+         },
+         [](RecordsetObj& s, Call& c) {
+             need_disconnected_settings_closed(s);
+             s.lock_type = c.to_long(c.count() - 1, 1);
+             s.lock_type_requested = true;
+         }},
         {L"MaxRecords", 1009, read_long(&RecordsetObj::max_records),
          write_long(&RecordsetObj::max_records)},
         {L"RecordCount", 1010,
@@ -699,6 +739,7 @@ const Table<RecordsetObj>& RecordsetObj::members() {
          [](RecordsetObj& s, Call&) {
              s.need_open();
              s.set->close();
+             s.disconnected = false;
              s.chunk_offsets.clear();
              s.raise_pending();
          },
@@ -927,7 +968,10 @@ const Table<RecordsetObj>& RecordsetObj::members() {
          },
          nullptr},
         {L"CursorLocation", 1051, read_long(&RecordsetObj::cursor_location),
-         write_long(&RecordsetObj::cursor_location, 2)},
+         [](RecordsetObj& s, Call& c) {
+             need_disconnected_settings_closed(s);
+             s.cursor_location = c.to_long(c.count() - 1, 2);
+         }},
         {L"NextRecordset", 1052,
          [](RecordsetObj& s, Call& c) {
              s.need_open();

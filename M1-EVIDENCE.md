@@ -30,6 +30,21 @@ for stable IDs and the [IDL](src/adodb.idl) for the full dispatch inventory.
 | WFC source integration | REQ-0005 | Evidence for interpreter and native execution |
 | Microsoft dual interfaces and events | Open scope decision | Requires separate requirements |
 
+## First disconnected Recordset comparison
+
+An x64 late-bound comparison opened a Recordset from its own Integer
+field in Microsoft ADO 6.1, without a provider or connection. Closed
+defaults were server location (2), forward-only cursor (0), and read-only
+lock (1). With default settings, Open changed them to client (3), static
+(3), and batch optimistic (4). Explicit read-only and optimistic modes
+were kept. Pessimistic mode reported batch optimistic while open and
+returned to the requested mode after Close. CursorType also returned to
+the requested mode after Close. CursorLocation remained client-side.
+
+Assigning cursor or lock settings while open raised 3705. AddNew with an
+explicit read-only lock raised 3251. TC-0003 now exercises those outcomes
+alongside the existing connected and persisted Recordset cases.
+
 ## Remaining M1 work
 
 Complete the member-level and behavior-level matrix, identify reference

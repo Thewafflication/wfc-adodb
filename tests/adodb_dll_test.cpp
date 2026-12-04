@@ -410,6 +410,66 @@ int main(int argc, char** argv) {
         }
     }
 
+    // Microsoft ADO 6.1 using a Recordset with fields and no source.
+    for (const long requested_lock : {0L, 1L, 2L, 3L, 4L}) {
+        IDispatch* rs = create(L"WFC.ADODB.Recordset");
+        check(rs != nullptr, "create a disconnected Recordset");
+        if (rs == nullptr) {
+            continue;
+        }
+        Outcome fields = call(rs, L"Fields");
+        IDispatch* list = as_object(fields);
+        check(list != nullptr, "disconnected Fields");
+        if (list == nullptr) {
+            rs->Release();
+            continue;
+        }
+        check(call(list, L"Append", {text(L"id"), number(3)}).hr == S_OK,
+              "append an Integer field before Open");
+        list->Release();
+
+        check(as_long(call(rs, L"CursorLocation")) == 2 &&
+                  as_long(call(rs, L"CursorType")) == 0 &&
+                  as_long(call(rs, L"LockType")) == 1,
+              "closed defaults");
+        if (requested_lock != 0) {
+            check(put(rs, L"LockType", number(requested_lock)) == S_OK &&
+                      put(rs, L"CursorType", number(1)) == S_OK,
+                  "set the requested disconnected cursor modes");
+        }
+        const long effective_lock =
+            requested_lock == 0 || requested_lock == 2 ? 4 : requested_lock;
+        check(call(rs, L"Open").hr == S_OK &&
+                  as_long(call(rs, L"CursorLocation")) == 3 &&
+                  as_long(call(rs, L"CursorType")) == 3 &&
+                  as_long(call(rs, L"LockType")) == effective_lock,
+              "effective in-memory cursor modes");
+        for (const auto* member :
+             {L"CursorLocation", L"CursorType", L"LockType"}) {
+            Outcome refused;
+            invoke(rs, member, DISPATCH_PROPERTYPUT, {number(1)}, refused);
+            check(error_number(refused) == static_cast<long>(0x800A0E79),
+                  "open disconnected cursor modes cannot be changed");
+        }
+        if (requested_lock == 1) {
+            check(error_number(call(rs, L"AddNew")) ==
+                      static_cast<long>(0x800A0CB3),
+                  "explicitly read-only disconnected Recordset");
+        } else {
+            check(call(rs, L"AddNew").hr == S_OK &&
+                      call(rs, L"CancelUpdate").hr == S_OK,
+                  "editable disconnected Recordset");
+        }
+        check(call(rs, L"Close").hr == S_OK &&
+                  as_long(call(rs, L"CursorLocation")) == 3 &&
+                  as_long(call(rs, L"CursorType")) ==
+                      (requested_lock == 0 ? 0 : 1) &&
+                  as_long(call(rs, L"LockType")) ==
+                      (requested_lock == 0 ? 4 : requested_lock),
+              "closed cursor properties after a disconnected Open");
+        rs->Release();
+    }
+
     // A Command with Parameters.
     {
         IDispatch* command = create(L"WFC.ADODB.Command");

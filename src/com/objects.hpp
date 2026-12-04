@@ -192,6 +192,8 @@ public:
     long cursor_type{0};
     long lock_type{1};
     long cursor_location{2};
+    bool lock_type_requested{false};
+    bool disconnected{false};
     long page_size{10};
     long cache_size{1};
     long max_records{0};
