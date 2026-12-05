@@ -493,6 +493,14 @@ const Value& Recordset::value(const std::size_t index) const {
     return rows_[view_[static_cast<std::size_t>(position_)]][index];
 }
 
+const Value* Recordset::original_value(const std::size_t index) const {
+    if (state_ != adStateOpen || bof() || eof() || index >= fields_.size() ||
+        pending_new_) {
+        return nullptr;
+    }
+    return pending_ ? &saved_.at(index) : &value(index);
+}
+
 bool Recordset::add_new() {
     if (!editable_ || state_ != adStateOpen) {
         return false;

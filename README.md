@@ -3,7 +3,7 @@
 
 ## Current compatibility status
 
-Version 0.4.0. The library implements a SQLite-backed core, ODBC support and
+Version 0.4.1. The library implements a SQLite-backed core, ODBC support and
 late-bound COM. Some methods return unsupported errors; Microsoft dual-
 interface vtables and connection-point events are absent. Provider coverage
 and VB6 client compatibility remain limited.
@@ -23,7 +23,7 @@ SQLite 3.54.1 is vendored as the public-domain amalgamation in
 `third_party/sqlite` (SHA3-256 of the source archive, as published on
 sqlite.org: `92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30`).
 
-## Status (0.4.0)
+## Status (0.4.1)
 
 The C++ core is complete for its scope and tested. WFC binds it
 (src/interpreter/ado_helper.cpp and the VB classes in
@@ -81,7 +81,10 @@ this one, and there are no connection-point events (`WithEvents`).
 A standalone COM Recordset opened from its own Fields reports a client-side
 static cursor and defaults to batch optimistic locking. An explicit
 read-only lock prevents updates. While the disconnected Recordset is open,
-its cursor and lock settings cannot be changed.
+its cursor and lock settings cannot be changed. Invalid settings are
+rejected, and Open requires a source or appended fields. In immediate
+mode, `OriginalValue` and `UnderlyingValue` describe the field before a
+pending edit. A new pending row has no prior value.
 
 Behaviour worth knowing: `Errors` and `Properties` (a few properties of a
 connection) work; `Clone`, `Requery`, paging (`PageSize`, `AbsolutePage`,

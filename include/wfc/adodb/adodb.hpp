@@ -103,6 +103,8 @@ public:
 
     // The value of a field of the current row; Null when there is none.
     [[nodiscard]] const Value& value(std::size_t index) const;
+    // The saved value before the pending edit. No value for a new row.
+    [[nodiscard]] const Value* original_value(std::size_t index) const;
 
     // Editing (disconnected recordsets only; each returns false when it is not
     // allowed here or there is no current record).

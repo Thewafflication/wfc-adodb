@@ -45,6 +45,19 @@ Assigning cursor or lock settings while open raised 3705. AddNew with an
 explicit read-only lock raised 3251. TC-0003 now exercises those outcomes
 alongside the existing connected and persisted Recordset cases.
 
+## Disconnected Recordset boundary cases
+
+The x64 Microsoft ADO 6.1 probe also rejects cursor settings outside
+CursorLocation 1–3, CursorType 0–3 and LockType 1–4 with error 3001.
+Opening with neither a source nor fields reports 3709.
+
+With an explicit optimistic lock (3), a new row reports Empty for
+OriginalValue and UnderlyingValue. After Update both reflect the committed
+field value. During an edit they retain the saved value until Update or
+CancelUpdate. TC-0003 covers these immediate-mode cases. Microsoft ADO
+keeps different history in batch mode, which WFC approximates with
+immediate updates.
+
 ## Remaining M1 work
 
 Complete the member-level and behavior-level matrix, identify reference

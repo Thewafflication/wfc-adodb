@@ -204,6 +204,18 @@ void read_value(FieldObj& s, Call& c) {
     c.put_var(out);
 }
 
+// For immediate updates, the saved row represents both the original and
+// underlying values during an edit. A pending new row had no prior value.
+void read_original_value(FieldObj& s, Call& c) {
+    s.owner->need_record();
+    const Value* original = s.owner->set->original_value(s.index);
+    Var out;
+    if (original != nullptr) {
+        from_value(*original, s.owner->set->field(s.index).type, out);
+    }
+    c.put_var(out);
+}
+
 void write_value(FieldObj& s, Call& c) {
     s.owner->need_editable();
     if (s.owner->set->bof() || s.owner->set->eof()) {
@@ -358,8 +370,8 @@ const Table<FieldObj>& FieldObj::members() {
              c.put_var(out);
          },
          nullptr},
-        {L"OriginalValue", 1104, read_value, nullptr},
-        {L"UnderlyingValue", 1105, read_value, nullptr},
+        {L"OriginalValue", 1104, read_original_value, nullptr},
+        {L"UnderlyingValue", 1105, read_original_value, nullptr},
         {L"DataFormat", 1115, [](FieldObj&, Call& c) { c.put_object(nullptr); },
          [](FieldObj&, Call&) {}},
         {L"Status", 1116, [](FieldObj&, Call& c) { c.put_long(0); }, nullptr},
@@ -450,6 +462,17 @@ void need_disconnected_settings_closed(const RecordsetObj& s) {
     }
 }
 
+long cursor_setting(const Call& c, const long minimum, const long maximum) {
+    VARIANT converted{};
+    if (c.count() == 0 ||
+        VariantChangeType(&converted, const_cast<VARIANT*>(&c.value()), 0,
+                          VT_I4) != S_OK ||
+        converted.lVal < minimum || converted.lVal > maximum) {
+        throw ComError{3001, kBadArgumentText};
+    }
+    return converted.lVal;
+}
+
 void open_recordset(RecordsetObj& s, Call& c) {
     if (s.set->state() != adStateClosed) {
         throw ComError{3705, kOpenText};
@@ -464,7 +487,7 @@ void open_recordset(RecordsetObj& s, Call& c) {
     const long options = c.to_long(4, -1);
     if (!c.has(0) && s.source.empty()) {
         if (!s.set->open_empty()) {
-            throw ComError{3705, kOpenText};
+            throw ComError{3709, kNoConnectionText};
         }
         s.disconnected = true;
         s.cursor_location = kUseClient;
@@ -669,7 +692,7 @@ const Table<RecordsetObj>& RecordsetObj::members() {
          },
          [](RecordsetObj& s, Call& c) {
              need_disconnected_settings_closed(s);
-             s.cursor_type = c.to_long(c.count() - 1, 0);
+             s.cursor_type = cursor_setting(c, 0, 3);
          }},
         {L"EOF", 1006,
          [](RecordsetObj& s, Call& c) {
@@ -695,7 +718,7 @@ const Table<RecordsetObj>& RecordsetObj::members() {
          },
          [](RecordsetObj& s, Call& c) {
              need_disconnected_settings_closed(s);
-             s.lock_type = c.to_long(c.count() - 1, 1);
+             s.lock_type = cursor_setting(c, 1, 4);
              s.lock_type_requested = true;
          }},
         {L"MaxRecords", 1009, read_long(&RecordsetObj::max_records),
@@ -970,7 +993,7 @@ const Table<RecordsetObj>& RecordsetObj::members() {
         {L"CursorLocation", 1051, read_long(&RecordsetObj::cursor_location),
          [](RecordsetObj& s, Call& c) {
              need_disconnected_settings_closed(s);
-             s.cursor_location = c.to_long(c.count() - 1, 2);
+             s.cursor_location = cursor_setting(c, 1, 3);
          }},
         {L"NextRecordset", 1052,
          [](RecordsetObj& s, Call& c) {

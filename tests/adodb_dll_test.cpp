@@ -417,6 +417,17 @@ int main(int argc, char** argv) {
         if (rs == nullptr) {
             continue;
         }
+        check(error_number(call(rs, L"Open")) ==
+                  static_cast<long>(0x800A0E7D) &&
+                  as_long(call(rs, L"State")) == 0,
+              "Open without a source or fields reports error 3709");
+        for (const auto* member :
+             {L"CursorLocation", L"CursorType", L"LockType"}) {
+            Outcome rejected;
+            invoke(rs, member, DISPATCH_PROPERTYPUT, {number(99)}, rejected);
+            check(error_number(rejected) == static_cast<long>(0x800A0BB9),
+                  "invalid cursor settings report error 3001");
+        }
         Outcome fields = call(rs, L"Fields");
         IDispatch* list = as_object(fields);
         check(list != nullptr, "disconnected Fields");
@@ -459,6 +470,45 @@ int main(int argc, char** argv) {
             check(call(rs, L"AddNew").hr == S_OK &&
                       call(rs, L"CancelUpdate").hr == S_OK,
                   "editable disconnected Recordset");
+        }
+        if (requested_lock == 3) {
+            // Optimistic editing was probed on an in-memory Microsoft
+            // Recordset, with no database provider involved.
+            Outcome collection = call(rs, L"Fields");
+            IDispatch* items = as_object(collection);
+            check(items != nullptr, "optimistic Recordset Fields");
+            if (items != nullptr) {
+                Outcome item = call(items, L"Item", {text(L"id")});
+                IDispatch* field = as_object(item);
+                check(field != nullptr, "optimistic Recordset field");
+                if (field != nullptr) {
+                    check(call(rs, L"AddNew").hr == S_OK &&
+                              put(field, L"Value", number(41)) == S_OK,
+                          "set a pending new field value");
+                    Outcome original = call(field, L"OriginalValue");
+                    Outcome underlying = call(field, L"UnderlyingValue");
+                    check(original.hr == S_OK && original.value.vt == VT_EMPTY &&
+                              underlying.hr == S_OK &&
+                              underlying.value.vt == VT_EMPTY,
+                          "new row has no original or underlying value");
+                    check(call(rs, L"Update").hr == S_OK &&
+                              put(field, L"Value", number(42)) == S_OK &&
+                              as_long(call(field, L"Value")) == 42 &&
+                              as_long(call(field, L"OriginalValue")) == 41 &&
+                              as_long(call(field, L"UnderlyingValue")) == 41,
+                          "a pending edit preserves the old field value");
+                    check(call(rs, L"CancelUpdate").hr == S_OK &&
+                              as_long(call(field, L"Value")) == 41 &&
+                              put(field, L"Value", number(43)) == S_OK &&
+                              call(rs, L"Update").hr == S_OK &&
+                              as_long(call(field, L"OriginalValue")) == 43 &&
+                              as_long(call(field, L"UnderlyingValue")) == 43,
+                          "cancelling restores the old row and Update sets "
+                          "the next original value");
+                    field->Release();
+                }
+                items->Release();
+            }
         }
         check(call(rs, L"Close").hr == S_OK &&
                   as_long(call(rs, L"CursorLocation")) == 3 &&
