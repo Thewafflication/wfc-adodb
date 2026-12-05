@@ -51,6 +51,14 @@ std::string trimmed(std::string text) {
     return text.substr(first, last - first + 1);
 }
 
+long read_row_count(const Call& call, std::size_t argument) {
+    const long count = call.to_long(argument, -1);
+    if (count == 0 || count < -1) {
+        throw ComError{3219, "Operation is not allowed in this context."};
+    }
+    return count;
+}
+
 // Sets the fields named in FieldList (a name, or an array of names or
 // positions) to Values on the current row.
 void set_fields(RecordsetObj& s, const VARIANT& names, const VARIANT& values) {
@@ -790,6 +798,8 @@ const Table<RecordsetObj>& RecordsetObj::members() {
          nullptr},
         {L"GetRows", 1016,
          [](RecordsetObj& s, Call& c) {
+             s.need_open();
+             const long asked = read_row_count(c, 0);
              s.need_record();
              if (c.has(1) && !s.set->goto_bookmark(c.to_long(1, 0))) {
                  throw ComError{3001, kBadArgumentText};
@@ -805,8 +815,7 @@ const Table<RecordsetObj>& RecordsetObj::members() {
                  }
              }
              long rows = s.set->record_count() - s.set->absolute_position() + 1;
-             const long asked = c.to_long(0, -1);
-             if (asked >= 0 && asked < rows) {
+             if (asked > 0 && asked < rows) {
                  rows = asked;
              }
              SAFEARRAYBOUND bounds[2] = {
@@ -1050,10 +1059,7 @@ const Table<RecordsetObj>& RecordsetObj::members() {
                  throw ComError{3001, kBadArgumentText};
              }
              s.need_open();
-             const long limit = c.to_long(1, -1);
-             if (limit == 0 || limit < -1) {
-                 throw ComError{3219, "Operation is not allowed in this context."};
-             }
+             const long limit = read_row_count(c, 1);
              s.need_record();
              std::string column = c.to_text(2);
              if (column.empty()) {

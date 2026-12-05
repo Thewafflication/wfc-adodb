@@ -229,7 +229,59 @@ long error_number(const Outcome& out) {
                                       : 0;
 }
 
-void check_get_string() {
+bool has_array_shape(const Outcome& out, long fields, long records) {
+    if (out.hr != S_OK || out.value.vt != (VT_ARRAY | VT_VARIANT) ||
+        out.value.parray == nullptr || SafeArrayGetDim(out.value.parray) != 2) {
+        return false;
+    }
+    const long sizes[] = {fields, records};
+    for (UINT dim = 1; dim <= 2; ++dim) {
+        long lower = 0;
+        long upper = 0;
+        if (SafeArrayGetLBound(out.value.parray, dim, &lower) != S_OK ||
+            SafeArrayGetUBound(out.value.parray, dim, &upper) != S_OK ||
+            lower != 0 || upper != sizes[dim - 1] - 1) {
+            return false;
+        }
+    }
+    return true;
+}
+
+Outcome array_cell(const Outcome& rows, long field, long record) {
+    Outcome out;
+    long indices[] = {field, record};
+    out.hr = SafeArrayGetElement(rows.value.parray, indices, &out.value);
+    return out;
+}
+
+void check_get_rows(IDispatch* rs) {
+    constexpr auto invalid_count = static_cast<long>(0x800A0000UL | 3219);
+    check(call(rs, L"MoveFirst").hr == S_OK &&
+              error_number(call(rs, L"GetRows", {number(0)})) == invalid_count &&
+              error_number(call(rs, L"GetRows", {number(-2)})) == invalid_count &&
+              as_long(call(rs, L"AbsolutePosition")) == 1,
+          "invalid GetRows counts do not move the cursor");
+    const Outcome first = call(rs, L"GetRows", {number(1)});
+    check(has_array_shape(first, 2, 1) &&
+              as_long(array_cell(first, 0, 0)) == 1 &&
+              as_text(array_cell(first, 1, 0)) == L"alpha" &&
+              as_long(call(rs, L"AbsolutePosition")) == 2,
+          "GetRows reads two fields from one record and advances");
+    check(call(rs, L"MoveFirst").hr == S_OK, "rewind for selected GetRows fields");
+    const Outcome selected =
+        call(rs, L"GetRows", {nothing(), nothing(), text(L"name")});
+    check(has_array_shape(selected, 1, 2) &&
+              as_text(array_cell(selected, 0, 0)) == L"alpha" &&
+              array_cell(selected, 0, 1).value.vt == VT_NULL &&
+              call(rs, L"EOF").value.boolVal == VARIANT_TRUE,
+          "GetRows reads one selected field from two records, including Null");
+    constexpr auto no_record = static_cast<long>(0x800A0000UL | 3021);
+    check(error_number(call(rs, L"GetRows", {number(0)})) == invalid_count &&
+              error_number(call(rs, L"GetRows")) == no_record,
+          "GetRows validates its count before requiring a current row");
+}
+
+void check_disconnected_recordset_reads() {
     IDispatch* rs = create(L"WFC.ADODB.Recordset");
     check(rs != nullptr, "create GetString Recordset");
     if (rs == nullptr) {
@@ -295,6 +347,7 @@ void check_get_string() {
               call(rs, L"MovePrevious").hr == S_OK &&
               error_number(call(rs, L"GetString")) == no_record,
           "GetString at BOF requires a current row");
+    check_get_rows(rs);
     rs->Release();
 }
 
@@ -589,7 +642,7 @@ int main(int argc, char** argv) {
         rs->Release();
     }
 
-    check_get_string();
+    check_disconnected_recordset_reads();
 
     // A Command with Parameters.
     {

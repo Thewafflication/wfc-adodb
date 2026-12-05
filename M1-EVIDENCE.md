@@ -78,6 +78,16 @@ It opens an in-memory Recordset with Integer and nullable VarChar fields.
 
 TC-0003 checks these boundaries through WFC's standalone COM server.
 
+## Disconnected GetRows comparison
+
+[`tools/probe-get-rows.vbs`](tools/probe-get-rows.vbs) uses the same
+Microsoft ADO reference. It records zero-based field and record bounds,
+a scalar field selector, and cursor position after the call. Counts 0
+and -2 raise 3219 without moving the cursor, including a zero count at EOF.
+At EOF a valid count raises 3021. TC-0003 checks these outcomes,
+including the cells and Null values in both 2-by-1 and 1-by-2 arrays.
+Bookmark enumerations still need comparison in WFC's COM binding.
+
 ## Remaining M1 work
 
 Complete the member-level and behavior-level matrix, identify reference

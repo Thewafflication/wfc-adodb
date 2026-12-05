@@ -33,9 +33,14 @@ cursor past the rows returned. Invalid formats raise 3001. An open
 Recordset rejects zero and counts below -1 with 3219, and a valid request
 without a current row raises 3021.
 
+Standalone COM `GetRows` returns a zero-based Variant array indexed by
+field and then record. A scalar field selector returns only that field. An
+open Recordset rejects zero and counts below -1 with error 3219 before it
+requires a current row. These invalid calls leave the cursor in place.
+
 Evidence: [TC-0001](../tests/adodb_test.cpp) exercises cursor behavior and
 recordset mutations. [TC-0003](../tests/adodb_dll_test.cpp) covers the
-late-bound recordset, `GetString` and persistence paths.
+late-bound recordset, `GetString`, `GetRows` and persistence paths.
 
 ### REQ-0003 — ODBC provider path
 

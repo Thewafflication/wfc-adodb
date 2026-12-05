@@ -89,6 +89,8 @@ pending edit. A new pending row has no prior value.
 Standalone `GetString` uses tab and carriage return for omitted or empty
 delimiters. It starts at the current row and advances past the rows returned.
 Format, row-count and cursor errors follow the recorded ADO 6.1 probe.
+`GetRows` returns a zero-based array indexed by field and then record. It
+rejects a zero count or counts below -1 and leaves the cursor in place.
 
 Behaviour worth knowing: `Errors` and `Properties` (a few properties of a
 connection) work; `Clone`, `Requery`, paging (`PageSize`, `AbsolutePage`,

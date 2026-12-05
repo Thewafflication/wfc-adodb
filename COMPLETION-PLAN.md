@@ -46,7 +46,7 @@ variance; the milestone status and remaining work are recorded.
   unsupported outcomes.
 
 **Progress:** Provider-free Microsoft ADO x64 comparisons cover disconnected
-cursor settings, immediate field snapshots and `GetString`. The
+cursor settings, immediate field snapshots, `GetString` and `GetRows`. The
 [evidence inventory](M1-EVIDENCE.md) records the environment and results.
 
 **Exit:** All increments have linked evidence or an explicitly approved
