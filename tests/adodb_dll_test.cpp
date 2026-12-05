@@ -229,6 +229,75 @@ long error_number(const Outcome& out) {
                                       : 0;
 }
 
+void check_get_string() {
+    IDispatch* rs = create(L"WFC.ADODB.Recordset");
+    check(rs != nullptr, "create GetString Recordset");
+    if (rs == nullptr) {
+        return;
+    }
+    constexpr auto bad_format = static_cast<long>(0x800A0000UL | 3001);
+    constexpr auto invalid_count = static_cast<long>(0x800A0000UL | 3219);
+    constexpr auto no_record = static_cast<long>(0x800A0000UL | 3021);
+    constexpr auto closed = static_cast<long>(0x800A0000UL | 3704);
+    check(error_number(call(rs, L"GetString")) == closed &&
+              error_number(call(rs, L"GetString", {number(1)})) == bad_format &&
+              error_number(call(rs, L"GetString", {number(2), number(0)})) ==
+                  closed,
+          "GetString validates format before state, then row count");
+    Outcome fields = call(rs, L"Fields");
+    IDispatch* list = as_object(fields);
+    check(list != nullptr, "GetString Recordset fields");
+    if (list == nullptr) {
+        rs->Release();
+        return;
+    }
+    check(call(list, L"Append", {text(L"id"), number(3)}).hr == S_OK &&
+              call(list, L"Append",
+                   {text(L"name"), number(200), number(12), number(32)})
+                      .hr == S_OK &&
+              call(rs, L"Open").hr == S_OK,
+          "open disconnected GetString Recordset");
+    list->Release();
+    check(error_number(call(rs, L"GetString")) == no_record,
+          "GetString requires a row in an empty Recordset");
+    check(call(rs, L"AddNew", {text(L"id"), number(1)}).hr == S_OK,
+          "create the first GetString row");
+    Outcome name;
+    invoke(rs, L"Collect", DISPATCH_PROPERTYPUT,
+           {text(L"name"), text(L"alpha")}, name);
+    check(name.hr == S_OK && call(rs, L"Update").hr == S_OK &&
+              call(rs, L"AddNew", {text(L"id"), number(2)}).hr == S_OK &&
+              call(rs, L"MoveFirst").hr == S_OK,
+          "populate two rows, including a Null field");
+    check(error_number(call(rs, L"GetString", {number(1)})) == bad_format &&
+              error_number(call(rs, L"GetString", {number(2), number(0)})) ==
+                  invalid_count &&
+              error_number(call(rs, L"GetString", {number(2), number(-2)})) ==
+                  invalid_count &&
+              as_long(call(rs, L"AbsolutePosition")) == 1,
+          "invalid GetString arguments leave the cursor at the same row");
+    check(as_text(call(rs, L"GetString", {number(2), number(1)})) ==
+                  L"1\talpha\r" &&
+              as_long(call(rs, L"AbsolutePosition")) == 2 &&
+              as_text(call(rs, L"GetString")) == L"2\t\r" &&
+              call(rs, L"EOF").value.boolVal == VARIANT_TRUE,
+          "GetString advances to the next row or EOF");
+    check(error_number(call(rs, L"GetString")) == no_record &&
+              error_number(call(rs, L"GetString", {number(2), number(-2)})) ==
+                  invalid_count,
+          "GetString at EOF checks the row count before the current row");
+    check(call(rs, L"MoveFirst").hr == S_OK &&
+              as_text(call(rs, L"GetString",
+                           {nothing(), number(99), text(L""), text(L""),
+                            text(L"<null>")})) == L"1\talpha\r2\t<null>\r",
+          "GetString uses default delimiters for empty arguments");
+    check(call(rs, L"MoveFirst").hr == S_OK &&
+              call(rs, L"MovePrevious").hr == S_OK &&
+              error_number(call(rs, L"GetString")) == no_record,
+          "GetString at BOF requires a current row");
+    rs->Release();
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -519,6 +588,8 @@ int main(int argc, char** argv) {
               "closed cursor properties after a disconnected Open");
         rs->Release();
     }
+
+    check_get_string();
 
     // A Command with Parameters.
     {

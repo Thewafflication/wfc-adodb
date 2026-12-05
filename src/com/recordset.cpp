@@ -1045,11 +1045,25 @@ const Table<RecordsetObj>& RecordsetObj::members() {
          write_bool(&RecordsetObj::stay_in_sync)},
         {L"GetString", 1062,
          [](RecordsetObj& s, Call& c) {
+             constexpr long adClipString = 2;
+             if (c.to_long(0, adClipString) != adClipString) {
+                 throw ComError{3001, kBadArgumentText};
+             }
              s.need_open();
              const long limit = c.to_long(1, -1);
-             const std::string column = c.has(2) ? c.to_text(2) : "\t";
-             const std::string line = c.has(3) ? c.to_text(3) : "\r";
-             const std::string empty = c.has(4) ? c.to_text(4) : "";
+             if (limit == 0 || limit < -1) {
+                 throw ComError{3219, "Operation is not allowed in this context."};
+             }
+             s.need_record();
+             std::string column = c.to_text(2);
+             if (column.empty()) {
+                 column = '\t';
+             }
+             std::string line = c.to_text(3);
+             if (line.empty()) {
+                 line = '\r';
+             }
+             const std::string empty = c.to_text(4);
              std::string text;
              long done = 0;
              while (!s.set->bof() && !s.set->eof() &&

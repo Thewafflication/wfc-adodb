@@ -58,6 +58,26 @@ CancelUpdate. TC-0003 covers these immediate-mode cases. Microsoft ADO
 keeps different history in batch mode, which WFC approximates with
 immediate updates.
 
+## Disconnected GetString comparison
+
+[`tools/probe-get-string.vbs`](tools/probe-get-string.vbs) runs through
+64-bit `cscript.exe` against the Microsoft ADO 6.1 DLL identified above.
+It opens an in-memory Recordset with Integer and nullable VarChar fields.
+
+| Case | Microsoft ADO x64 result |
+| --- | --- |
+| Default or oversized count | Remaining rows, with tab between fields and a carriage return after every row, then EOF |
+| One row from the first record | The first row with its trailing delimiter, then position 2 |
+| Start at the last record | The last row only, then EOF |
+| Explicit empty delimiters | Same behavior as omitted delimiters |
+| Custom delimiters and Null text | Applied to field separators, row endings and Null values |
+| Format 1 | Error 3001, including with a closed Recordset |
+| Count 0 or -2 | Error 3219 when open, with the cursor unchanged |
+| No current row | Error 3021 at BOF, EOF or on an empty Recordset |
+| Closed Recordset, valid format | Error 3704, including with count -2 |
+
+TC-0003 checks these boundaries through WFC's standalone COM server.
+
 ## Remaining M1 work
 
 Complete the member-level and behavior-level matrix, identify reference

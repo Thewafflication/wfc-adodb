@@ -27,9 +27,15 @@ an immediate edit, OriginalValue and UnderlyingValue retain the prior
 value. Both are Empty for a pending new row. Document the supported SQL
 shapes and cursor limits.
 
+Standalone COM `GetString` supports `adClipString`. Omitted and empty
+delimiters select tab and carriage return. A successful call advances the
+cursor past the rows returned. Invalid formats raise 3001. An open
+Recordset rejects zero and counts below -1 with 3219, and a valid request
+without a current row raises 3021.
+
 Evidence: [TC-0001](../tests/adodb_test.cpp) exercises cursor behavior and
 recordset mutations. [TC-0003](../tests/adodb_dll_test.cpp) covers the
-late-bound recordset and persistence paths.
+late-bound recordset, `GetString` and persistence paths.
 
 ### REQ-0003 — ODBC provider path
 

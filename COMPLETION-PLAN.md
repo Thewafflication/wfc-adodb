@@ -45,6 +45,10 @@ variance; the milestone status and remaining work are recorded.
 - [ ] **M2.3** Record environment and provider versions and identify
   unsupported outcomes.
 
+**Progress:** Provider-free Microsoft ADO x64 comparisons cover disconnected
+cursor settings, immediate field snapshots and `GetString`. The
+[evidence inventory](M1-EVIDENCE.md) records the environment and results.
+
 **Exit:** All increments have linked evidence or an explicitly approved
 variance; the milestone status and remaining work are recorded.
 

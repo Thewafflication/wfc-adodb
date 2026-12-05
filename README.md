@@ -86,6 +86,10 @@ rejected, and Open requires a source or appended fields. In immediate
 mode, `OriginalValue` and `UnderlyingValue` describe the field before a
 pending edit. A new pending row has no prior value.
 
+Standalone `GetString` uses tab and carriage return for omitted or empty
+delimiters. It starts at the current row and advances past the rows returned.
+Format, row-count and cursor errors follow the recorded ADO 6.1 probe.
+
 Behaviour worth knowing: `Errors` and `Properties` (a few properties of a
 connection) work; `Clone`, `Requery`, paging (`PageSize`, `AbsolutePage`,
 `PageCount`), `EditMode`, `Status`, `GetRows`, `GetString` and `Find` work;
