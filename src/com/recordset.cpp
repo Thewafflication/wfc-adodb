@@ -59,6 +59,73 @@ long read_row_count(const Call& call, std::size_t argument) {
     return count;
 }
 
+struct RecordsetStart {
+    enum class Kind { Current, First, Last, Bookmark };
+
+    Kind kind = Kind::Current;
+    long bookmark = 0;
+
+    void move(Recordset& set) const {
+        switch (kind) {
+            case Kind::Current:
+                break;
+            case Kind::First:
+                set.move_first();
+                break;
+            case Kind::Last:
+                set.move_last();
+                break;
+            case Kind::Bookmark:
+                if (!set.goto_bookmark(bookmark)) {
+                    throw ComError{3001, kBadArgumentText};
+                }
+                break;
+        }
+    }
+};
+
+// The disconnected cursor returns floating-point bookmark tokens. An
+// integral VARIANT with value 0, 1 or 2 instead denotes a BookmarkEnum.
+RecordsetStart read_disconnected_start(const Call& call, std::size_t index) {
+    if (!call.has(index)) {
+        return {};
+    }
+    const Var start = dereferenced(call.args[index]);
+    const VARIANT& value = start.ref();
+    if (value.vt == VT_BSTR) {
+        throw ComError{3598, "Bookmark is invalid."};
+    }
+    const bool floating = value.vt == VT_R4 || value.vt == VT_R8;
+    const bool integral = value.vt == VT_I2 || value.vt == VT_I4 ||
+                          value.vt == VT_UI1 || value.vt == VT_I1 ||
+                          value.vt == VT_UI2 || value.vt == VT_UI4 ||
+                          value.vt == VT_INT || value.vt == VT_UINT ||
+                          value.vt == VT_I8 || value.vt == VT_UI8;
+    if (!floating && !integral) {
+        throw ComError{3421,
+                       "Application uses a value of the wrong type for "
+                       "the current operation."};
+    }
+    Var numeric;
+    if (FAILED(VariantChangeType(numeric.get(), &value, 0, VT_I4))) {
+        throw ComError{3001, kBadArgumentText};
+    }
+    const long mark = numeric.ref().lVal;
+    if (integral) {
+        switch (mark) {
+            case 0:
+                return {};
+            case 1:
+                return {RecordsetStart::Kind::First};
+            case 2:
+                return {RecordsetStart::Kind::Last};
+            default:
+                break;
+        }
+    }
+    return {RecordsetStart::Kind::Bookmark, mark};
+}
+
 // Sets the fields named in FieldList (a name, or an array of names or
 // positions) to Values on the current row.
 void set_fields(RecordsetObj& s, const VARIANT& names, const VARIANT& values) {
@@ -682,6 +749,13 @@ const Table<RecordsetObj>& RecordsetObj::members() {
          nullptr},
         {L"Bookmark", 1003,
          [](RecordsetObj& s, Call& c) {
+             if (s.disconnected) {
+                 s.need_record();
+                 Var bookmark;
+                 bookmark.set_double(s.set->bookmark());
+                 c.put_var(bookmark);
+                 return;
+             }
              s.need_open();
              c.put_long(s.set->bookmark());
          },
@@ -800,8 +874,14 @@ const Table<RecordsetObj>& RecordsetObj::members() {
          [](RecordsetObj& s, Call& c) {
              s.need_open();
              const long asked = read_row_count(c, 0);
-             s.need_record();
-             if (c.has(1) && !s.set->goto_bookmark(c.to_long(1, 0))) {
+             const RecordsetStart start = s.disconnected
+                                               ? read_disconnected_start(c, 1)
+                                               : RecordsetStart{};
+             if (start.kind == RecordsetStart::Kind::Current) {
+                 s.need_record();
+             }
+             if (!s.disconnected && c.has(1) &&
+                 !s.set->goto_bookmark(c.to_long(1, 0))) {
                  throw ComError{3001, kBadArgumentText};
              }
              std::vector<std::size_t> columns;
@@ -813,6 +893,10 @@ const Table<RecordsetObj>& RecordsetObj::members() {
                  for (std::size_t i = 0; i < s.set->field_count(); ++i) {
                      columns.push_back(i);
                  }
+             }
+             if (start.kind != RecordsetStart::Kind::Current) {
+                 start.move(*s.set);
+                 s.need_record();
              }
              long rows = s.set->record_count() - s.set->absolute_position() + 1;
              if (asked > 0 && asked < rows) {
@@ -846,7 +930,9 @@ const Table<RecordsetObj>& RecordsetObj::members() {
         {L"Move", 1017,
          [](RecordsetObj& s, Call& c) {
              s.need_open();
-             if (c.has(1)) {
+             if (s.disconnected) {
+                 read_disconnected_start(c, 1).move(*s.set);
+             } else if (c.has(1)) {
                  const long start = c.to_long(1, 0);
                  if (start == 1) {
                      s.set->move_first();
@@ -1032,7 +1118,9 @@ const Table<RecordsetObj>& RecordsetObj::members() {
         {L"Find", 1058,
          [](RecordsetObj& s, Call& c) {
              s.need_open();
-             if (c.has(3) && !s.set->goto_bookmark(c.to_long(3, 0))) {
+             if (s.disconnected) {
+                 read_disconnected_start(c, 3).move(*s.set);
+             } else if (c.has(3) && !s.set->goto_bookmark(c.to_long(3, 0))) {
                  throw ComError{3001, kBadArgumentText};
              }
              if (!s.set->find(c.to_text(0), c.to_long(1, 0),

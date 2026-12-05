@@ -3,7 +3,7 @@
 
 ## Current compatibility status
 
-Version 0.4.1. The library implements a SQLite-backed core, ODBC support and
+Version 0.4.2. The library implements a SQLite-backed core, ODBC support and
 late-bound COM. Some methods return unsupported errors; Microsoft dual-
 interface vtables and connection-point events are absent. Provider coverage
 and VB6 client compatibility remain limited.
@@ -23,7 +23,7 @@ SQLite 3.54.1 is vendored as the public-domain amalgamation in
 `third_party/sqlite` (SHA3-256 of the source archive, as published on
 sqlite.org: `92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30`).
 
-## Status (0.4.1)
+## Status (0.4.2)
 
 The C++ core is complete for its scope and tested. WFC binds it
 (src/interpreter/ado_helper.cpp and the VB classes in
@@ -91,6 +91,9 @@ delimiters. It starts at the current row and advances past the rows returned.
 Format, row-count and cursor errors follow the recorded ADO 6.1 probe.
 `GetRows` returns a zero-based array indexed by field and then record. It
 rejects a zero count or counts below -1 and leaves the cursor in place.
+Disconnected COM returns `Bookmark` as a `Double` token. Pass the token
+as a Variant to `GetRows`, `Move` or `Find`. Integer start arguments 0, 1
+and 2 select the current, first and last records.
 
 Behaviour worth knowing: `Errors` and `Properties` (a few properties of a
 connection) work; `Clone`, `Requery`, paging (`PageSize`, `AbsolutePage`,

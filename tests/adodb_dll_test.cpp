@@ -281,6 +281,58 @@ void check_get_rows(IDispatch* rs) {
           "GetRows validates its count before requiring a current row");
 }
 
+void check_disconnected_bookmarks(IDispatch* rs) {
+    check(call(rs, L"AddNew", {text(L"id"), number(3)}).hr == S_OK &&
+              call(rs, L"MoveFirst").hr == S_OK &&
+              call(rs, L"MoveNext").hr == S_OK,
+          "select the middle record for bookmark tests");
+    const Outcome bookmark = call(rs, L"Bookmark");
+    check(bookmark.hr == S_OK && bookmark.value.vt == VT_R8,
+          "disconnected Bookmark returns a Double token");
+    if (bookmark.hr != S_OK || bookmark.value.vt != VT_R8) {
+        return;
+    }
+    const double saved = bookmark.value.dblVal;
+    const Outcome current = call(rs, L"GetRows", {number(1), number(0)});
+    check(has_array_shape(current, 2, 1) &&
+              as_long(array_cell(current, 0, 0)) == 2,
+          "adBookmarkCurrent starts at the middle record");
+
+    check(call(rs, L"MoveNext").hr == S_OK &&
+              error_number(call(rs, L"Bookmark")) ==
+                  static_cast<long>(0x800A0000UL | 3021),
+          "Bookmark requires a current record");
+    const Outcome first = call(rs, L"GetRows", {number(1), number(1)});
+    check(has_array_shape(first, 2, 1) &&
+              as_long(array_cell(first, 0, 0)) == 1 &&
+              as_long(call(rs, L"AbsolutePosition")) == 2,
+          "adBookmarkFirst can start GetRows from EOF");
+    const Outcome last = call(rs, L"GetRows", {number(1), number(2)});
+    check(has_array_shape(last, 2, 1) &&
+              as_long(array_cell(last, 0, 0)) == 3 &&
+              call(rs, L"EOF").value.boolVal == VARIANT_TRUE,
+          "adBookmarkLast selects the last record");
+    const Outcome middle = call(rs, L"GetRows", {number(1), real(saved)});
+    check(has_array_shape(middle, 2, 1) &&
+              as_long(array_cell(middle, 0, 0)) == 2 &&
+              as_long(call(rs, L"AbsolutePosition")) == 3,
+          "GetRows from EOF accepts a saved middle bookmark");
+    check(error_number(call(rs, L"GetRows",
+                            {number(1), number(1), text(L"missing")})) ==
+                  static_cast<long>(0x800A0000UL | 3265) &&
+              as_long(call(rs, L"AbsolutePosition")) == 3,
+          "GetRows validates fields before moving to the start record");
+    check(call(rs, L"Move", {number(0), real(saved)}).hr == S_OK &&
+              as_long(call(rs, L"AbsolutePosition")) == 2 &&
+              call(rs, L"Find", {text(L"id > 0"), number(0), number(1),
+                                 number(2)})
+                      .hr == S_OK &&
+              as_long(call(rs, L"AbsolutePosition")) == 3 &&
+              put(rs, L"Bookmark", real(saved)) == S_OK &&
+              as_long(call(rs, L"AbsolutePosition")) == 2,
+          "Move and Bookmark accept the saved token and Find accepts an enum");
+}
+
 void check_disconnected_recordset_reads() {
     IDispatch* rs = create(L"WFC.ADODB.Recordset");
     check(rs != nullptr, "create GetString Recordset");
@@ -348,6 +400,7 @@ void check_disconnected_recordset_reads() {
               error_number(call(rs, L"GetString")) == no_record,
           "GetString at BOF requires a current row");
     check_get_rows(rs);
+    check_disconnected_bookmarks(rs);
     rs->Release();
 }
 

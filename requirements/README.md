@@ -38,6 +38,12 @@ field and then record. A scalar field selector returns only that field. An
 open Recordset rejects zero and counts below -1 with error 3219 before it
 requires a current row. These invalid calls leave the cursor in place.
 
+Disconnected COM Recordsets return `Bookmark` as a Double and raise 3021
+if there is no current record. `GetRows`, `Move` and `Find` accept the
+returned token or the integral `BookmarkEnum` values 0, 1 and 2.
+`GetRows` with an explicit first, last or saved bookmark can resume from
+BOF or EOF. An invalid field selection leaves the cursor in place.
+
 Evidence: [TC-0001](../tests/adodb_test.cpp) exercises cursor behavior and
 recordset mutations. [TC-0003](../tests/adodb_dll_test.cpp) covers the
 late-bound recordset, `GetString`, `GetRows` and persistence paths.

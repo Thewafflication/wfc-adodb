@@ -86,7 +86,15 @@ a scalar field selector, and cursor position after the call. Counts 0
 and -2 raise 3219 without moving the cursor, including a zero count at EOF.
 At EOF a valid count raises 3021. TC-0003 checks these outcomes,
 including the cells and Null values in both 2-by-1 and 1-by-2 arrays.
-Bookmark enumerations still need comparison in WFC's COM binding.
+
+On this Microsoft ADO x64 disconnected cursor, `Bookmark` returns a
+Double. A saved token for the middle record and the integral value 2
+select different records. The integral value 2 starts at the last record.
+`GetRows` accepts a first or saved bookmark at EOF, and a bad field name
+raises 3265 before repositioning. Separate reference calls confirmed
+that `Move` accepts a saved token and `Find` accepts `adBookmarkLast`.
+TC-0003 covers these cases for disconnected COM. Provider-specific
+bookmark representations remain open.
 
 ## Remaining M1 work
 
