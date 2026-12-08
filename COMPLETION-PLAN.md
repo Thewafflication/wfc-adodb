@@ -1,6 +1,6 @@
 # wfc-adodb: compatibility completion plan
 
-**Status:** Proposed; baseline 2026-12-03. **Version:** 0.4.2.
+**Status:** Proposed; baseline 2026-12-03. **Version:** 0.4.3.
 
 **Reference target:** MSADO15.DLL 6.1 / ADO 2.8+.
 
