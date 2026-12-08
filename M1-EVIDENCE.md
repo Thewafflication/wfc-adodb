@@ -108,6 +108,23 @@ position. A closed Recordset still validates PageSize, while setting
 AbsolutePosition or AbsolutePage raises 3704. The probe includes the
 signed 32-bit limits. TC-0003 covers these outcomes through COM.
 
+## Disconnected CompareBookmarks
+
+[`tools/probe-compare-bookmarks.vbs`](tools/probe-compare-bookmarks.vbs)
+uses the same 64-bit Microsoft ADO 6.1 runtime. Bookmarks retain their
+identity when the cursor is sorted, and comparison uses the order of the
+current view. A filtered or deleted token returns `adCompareNotComparable`.
+Integral First and Last compare as constants, while integral Current
+resolves against the active row. At BOF or EOF, Current raises 3021.
+An invalid numeric token or text raises 3598 when compared with a token.
+TC-0003 covers the comparisons and confirms the cursor stays in place.
+
+Separate `Supports` calls confirmed that a closed recordset reports no
+capabilities for a nonzero mask and that a read-only disconnected recordset
+still offers bookmarks but omits edit capabilities. The reference also
+reports `adNotify` and `adResync`, which WFC leaves out of its capability
+mask while event and provider resynchronization support remain open.
+
 ## Remaining M1 work
 
 Complete the member-level and behavior-level matrix, identify reference

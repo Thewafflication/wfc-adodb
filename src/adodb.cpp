@@ -691,19 +691,41 @@ long Recordset::bookmark() const noexcept {
     return editable_ ? ids_[at] : static_cast<long>(at) + 1;
 }
 
-bool Recordset::goto_bookmark(const long mark) {
+long Recordset::bookmark_position(const long mark) const noexcept {
     if (state_ != adStateOpen || mark <= 0) {
-        return false;
+        return -1;
     }
     for (std::size_t i = 0; i < view_.size(); ++i) {
         const std::size_t at = view_[i];
         if ((editable_ ? ids_[at] : static_cast<long>(at) + 1) == mark) {
-            static_cast<void>(update());
-            position_ = static_cast<long>(i);
-            return true;
+            return static_cast<long>(i);
         }
     }
-    return false;
+    return -1;
+}
+
+bool Recordset::goto_bookmark(const long mark) {
+    const long position = bookmark_position(mark);
+    if (position < 0) {
+        return false;
+    }
+    static_cast<void>(update());
+    position_ = position;
+    return true;
+}
+
+std::optional<long> Recordset::compare_bookmarks(long first,
+                                                 long second) const noexcept {
+    const long last = editable_ ? next_id_ : static_cast<long>(rows_.size());
+    if (first <= 0 || second <= 0 || first > last || second > last) {
+        return std::nullopt;
+    }
+    const long left = bookmark_position(first);
+    const long right = bookmark_position(second);
+    if (left < 0 || right < 0) {
+        return 4; // adCompareNotComparable
+    }
+    return left < right ? 0 : (left == right ? 1 : 2);
 }
 
 bool Recordset::delete_current() {

@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -144,10 +145,14 @@ public:
     // goto_bookmark moves there; false when the row is gone or filtered out.
     [[nodiscard]] long bookmark() const noexcept;
     bool goto_bookmark(long mark);
+    // Compare tokens in view order. No result if a token was never issued.
+    [[nodiscard]] std::optional<long>
+    compare_bookmarks(long first, long second) const noexcept;
 
 private:
     friend class Connection;
     [[nodiscard]] bool empty() const noexcept { return view_.empty(); }
+    [[nodiscard]] long bookmark_position(long mark) const noexcept;
     [[nodiscard]] bool matches(const std::vector<Value>& row,
                                std::string_view criteria, bool& valid) const;
     void rebuild_view();

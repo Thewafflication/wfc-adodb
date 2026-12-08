@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <limits>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -84,6 +85,12 @@ struct RecordsetStart {
     }
 };
 
+bool integral_bookmark(VARTYPE type) {
+    return type == VT_I2 || type == VT_I4 || type == VT_UI1 || type == VT_I1 ||
+           type == VT_UI2 || type == VT_UI4 || type == VT_INT ||
+           type == VT_UINT || type == VT_I8 || type == VT_UI8;
+}
+
 // The disconnected cursor returns floating-point bookmark tokens. An
 // integral VARIANT with value 0, 1 or 2 instead denotes a BookmarkEnum.
 RecordsetStart read_disconnected_start(const Call& call, std::size_t index) {
@@ -96,11 +103,7 @@ RecordsetStart read_disconnected_start(const Call& call, std::size_t index) {
         throw ComError{3598, "Bookmark is invalid."};
     }
     const bool floating = value.vt == VT_R4 || value.vt == VT_R8;
-    const bool integral = value.vt == VT_I2 || value.vt == VT_I4 ||
-                          value.vt == VT_UI1 || value.vt == VT_I1 ||
-                          value.vt == VT_UI2 || value.vt == VT_UI4 ||
-                          value.vt == VT_INT || value.vt == VT_UINT ||
-                          value.vt == VT_I8 || value.vt == VT_UI8;
+    const bool integral = integral_bookmark(value.vt);
     if (!floating && !integral) {
         throw ComError{3421,
                        "Application uses a value of the wrong type for "
@@ -124,6 +127,63 @@ RecordsetStart read_disconnected_start(const Call& call, std::size_t index) {
         }
     }
     return {RecordsetStart::Kind::Bookmark, mark};
+}
+
+struct BookmarkOperand {
+    long value;
+    bool symbolic;
+};
+
+BookmarkOperand comparison_bookmark(const RecordsetObj &recordset,
+                                    const Call &call, std::size_t index) {
+    if (!call.has(index)) {
+        throw ComError{3421, "Application uses a value of the wrong type for "
+                             "the current operation."};
+    }
+    const Var operand = dereferenced(call.args[index]);
+    const auto &value = operand.ref();
+    if (integral_bookmark(value.vt)) {
+        Var integer;
+        if (FAILED(VariantChangeType(integer.get(), &value, 0, VT_I4)) ||
+            integer.ref().lVal < 0 || integer.ref().lVal > 2) {
+            throw ComError{3001, kBadArgumentText};
+        }
+        if (integer.ref().lVal != 0) {
+            return {integer.ref().lVal, true};
+        }
+        recordset.need_record();
+        return {recordset.set->bookmark(), false};
+    }
+    if (value.vt == VT_R4 || value.vt == VT_R8) {
+        const double number = value.vt == VT_R4 ? value.fltVal : value.dblVal;
+        const double limit =
+            static_cast<double>(std::numeric_limits<long>::max()) + 1;
+        return {number >= 1 && number < limit ? static_cast<long>(number) : 0,
+                false};
+    }
+    if (value.vt == VT_BSTR) {
+        return {0, false};
+    }
+    throw ComError{3421, "Application uses a value of the wrong type for "
+                         "the current operation."};
+}
+
+void compare_disconnected_bookmarks(RecordsetObj &recordset, Call &call) {
+    const auto left = comparison_bookmark(recordset, call, 0);
+    const auto right = comparison_bookmark(recordset, call, 1);
+    if (left.symbolic || right.symbolic) {
+        call.put_long(left.symbolic && right.symbolic &&
+                              left.value == right.value
+                          ? 1   // adCompareEqual
+                          : 3); // adCompareNotEqual
+        return;
+    }
+    const auto order =
+        recordset.set->compare_bookmarks(left.value, right.value);
+    if (!order) {
+        throw ComError{3598, "Bookmark is invalid."};
+    }
+    call.put_long(*order);
 }
 
 // Sets the fields named in FieldList (a name, or an array of names or
@@ -1118,8 +1178,12 @@ const Table<RecordsetObj>& RecordsetObj::members() {
          [](RecordsetObj& s, Call& c) {
              const long wanted = c.to_long(0, 0);
              const long always = 0x100 | 0x200 | 0x2000 | 0x4000 | 0x80000;
+             if (s.set->state() == adStateClosed) {
+                 c.put_bool(wanted == 0);
+                 return;
+             }
              long offered = always;
-             if (s.set->editable()) {
+             if (s.set->editable() && (!s.disconnected || s.lock_type != 1)) {
                  offered |= 0x1000400 | 0x1000800 | 0x1008000 | 0x10000;
              }
              c.put_bool((wanted & ~offered) == 0 ||
@@ -1204,7 +1268,12 @@ const Table<RecordsetObj>& RecordsetObj::members() {
         {L"DataMember", 1064, read_text(&RecordsetObj::data_member),
          write_text(&RecordsetObj::data_member)},
         {L"CompareBookmarks", 1065,
-         [](RecordsetObj&, Call& c) {
+         [](RecordsetObj& s, Call& c) {
+             s.need_open();
+             if (s.disconnected) {
+                 compare_disconnected_bookmarks(s, c);
+                 return;
+             }
              const long a = c.to_long(0, 0);
              const long b = c.to_long(1, 0);
              c.put_long(a == b ? 1 : (a < b ? 0 : 2));

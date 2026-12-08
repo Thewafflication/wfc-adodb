@@ -334,6 +334,50 @@ void check_disconnected_bookmarks(IDispatch* rs) {
           "Move and Bookmark accept the saved token and Find accepts an enum");
 }
 
+void check_bookmark_comparison(IDispatch* rs) {
+    check(call(rs, L"MoveFirst").hr == S_OK, "select first bookmark");
+    const auto first = call(rs, L"Bookmark");
+    check(call(rs, L"MoveLast").hr == S_OK, "select last bookmark");
+    const auto last = call(rs, L"Bookmark");
+    if (first.value.vt != VT_R8 || last.value.vt != VT_R8) {
+        check(false, "comparison uses Double bookmark tokens");
+        return;
+    }
+    const double a = first.value.dblVal;
+    const double b = last.value.dblVal;
+    auto compare = [rs](const VARIANT& left, const VARIANT& right) {
+        return call(rs, L"CompareBookmarks", {left, right});
+    };
+    constexpr auto invalid_bookmark = static_cast<long>(0x800A0000UL | 3598);
+    constexpr auto invalid_argument = static_cast<long>(0x800A0000UL | 3001);
+    constexpr auto no_record = static_cast<long>(0x800A0000UL | 3021);
+    check(as_long(compare(real(a), real(b))) == 0 &&
+              as_long(compare(real(a + 0.5), real(a))) == 1 &&
+              as_long(compare(number(0), real(b))) == 1 &&
+              as_long(compare(number(1), real(a))) == 3 &&
+              as_long(compare(number(1), number(1))) == 1 &&
+              as_long(compare(number(2), number(1))) == 3 &&
+              as_long(call(rs, L"AbsolutePosition")) == 3,
+          "compare tokens, symbolic bookmarks and the current row in place");
+    check(error_number(compare(real(b + 1000), real(b))) == invalid_bookmark &&
+              error_number(compare(number(-1), real(b))) == invalid_argument &&
+              error_number(compare(text(L"1"), real(b))) == invalid_bookmark,
+          "invalid tokens and enum values return distinct bookmark errors");
+    check(put(rs, L"Sort", text(L"id DESC")) == S_OK &&
+              as_long(compare(real(a), real(b))) == 2 &&
+              put(rs, L"Filter", text(L"id = 3")) == S_OK &&
+              as_long(compare(real(a), real(b))) == 4 &&
+              as_long(compare(real(b), real(b))) == 1,
+          "bookmark comparison follows the sorted and filtered view");
+    check(call(rs, L"MoveNext").hr == S_OK &&
+              error_number(compare(number(0), real(b))) == no_record &&
+              put(rs, L"Filter", text(L"")) == S_OK &&
+              call(rs, L"MoveFirst").hr == S_OK &&
+              call(rs, L"Delete").hr == S_OK &&
+              as_long(compare(real(b), real(b))) == 4,
+          "current requires a row and deleted bookmarks are not comparable");
+}
+
 void check_disconnected_paging(IDispatch* rs) {
     constexpr long biggest = std::numeric_limits<long>::max();
     constexpr auto bad_argument = static_cast<long>(0x800A0000UL | 3001);
@@ -379,6 +423,12 @@ void check_disconnected_recordset_reads() {
     constexpr auto invalid_count = static_cast<long>(0x800A0000UL | 3219);
     constexpr auto no_record = static_cast<long>(0x800A0000UL | 3021);
     constexpr auto closed = static_cast<long>(0x800A0000UL | 3704);
+    check(call(rs, L"Supports", {number(0x2000)}).value.boolVal ==
+                  VARIANT_FALSE &&
+              call(rs, L"Supports", {number(0)}).value.boolVal == VARIANT_TRUE &&
+              error_number(call(rs, L"CompareBookmarks", {real(1), real(1)})) ==
+                  closed,
+          "a closed recordset offers no cursor capabilities or comparison");
     Outcome size;
     invoke(rs, L"PageSize", DISPATCH_PROPERTYPUT, {number(0)}, size);
     check(error_number(size) == bad_format &&
@@ -448,6 +498,7 @@ void check_disconnected_recordset_reads() {
     check_get_rows(rs);
     check_disconnected_bookmarks(rs);
     check_disconnected_paging(rs);
+    check_bookmark_comparison(rs);
     rs->Release();
 }
 
@@ -684,6 +735,13 @@ int main(int argc, char** argv) {
             check(error_number(refused) == static_cast<long>(0x800A0E79),
                   "open disconnected cursor modes cannot be changed");
         }
+        const auto expected_edit = requested_lock == 1 ? VARIANT_FALSE
+                                                       : VARIANT_TRUE;
+        check(call(rs, L"Supports", {number(0x1000400)}).value.boolVal ==
+                      expected_edit &&
+                  call(rs, L"Supports", {number(0x2000)}).value.boolVal ==
+                      VARIANT_TRUE,
+              "disconnected cursor flags reflect its effective edit lock");
         if (requested_lock == 1) {
             check(error_number(call(rs, L"AddNew")) ==
                       static_cast<long>(0x800A0CB3),

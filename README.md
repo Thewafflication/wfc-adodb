@@ -3,7 +3,7 @@
 
 ## Current compatibility status
 
-Version 0.4.3. The library implements a SQLite-backed core, ODBC support and
+Version 0.4.4. The library implements a SQLite-backed core, ODBC support and
 late-bound COM. Some methods return unsupported errors; Microsoft dual-
 interface vtables and connection-point events are absent. Provider coverage
 and VB6 client compatibility remain limited.
@@ -12,6 +12,9 @@ Disconnected recordset paging matches the Microsoft ADO 6.1 fixture for
 page selection, invalid values, empty recordsets, BOF and EOF. The
 [comparison](M1-EVIDENCE.md#disconnected-pagination-comparison) also covers
 the signed 32-bit limits.
+Disconnected `CompareBookmarks` follows the sorted or filtered view
+while leaving the cursor in place. `Supports` reflects whether the
+disconnected cursor is open and writable.
 
 The [requirements](requirements/README.md) map each supported path to tests.
 See the [completion plan](COMPLETION-PLAN.md) for milestones, increments,
@@ -28,7 +31,7 @@ SQLite 3.54.1 is vendored as the public-domain amalgamation in
 `third_party/sqlite` (SHA3-256 of the source archive, as published on
 sqlite.org: `92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30`).
 
-## Status (0.4.3)
+## Status (0.4.4)
 
 The C++ core is complete for its scope and tested. WFC binds it
 (src/interpreter/ado_helper.cpp and the VB classes in
