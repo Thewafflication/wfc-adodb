@@ -96,6 +96,18 @@ that `Move` accepts a saved token and `Find` accepts `adBookmarkLast`.
 TC-0003 covers these cases for disconnected COM. Provider-specific
 bookmark representations remain open.
 
+## Disconnected pagination comparison
+
+[`tools/probe-pagination.vbs`](tools/probe-pagination.vbs) uses the same
+Microsoft ADO reference with a three-row disconnected Recordset. With
+PageSize 2, setting AbsolutePage to 2 selects record 3. A larger page
+or position moves the cursor to EOF. Both properties return -3 at EOF,
+-2 at BOF and -1 on an empty Recordset. Zero and negative page sizes,
+pages and positions raise 3001 and preserve the previous value or
+position. A closed Recordset still validates PageSize, while setting
+AbsolutePosition or AbsolutePage raises 3704. The probe includes the
+signed 32-bit limits. TC-0003 covers these outcomes through COM.
+
 ## Remaining M1 work
 
 Complete the member-level and behavior-level matrix, identify reference

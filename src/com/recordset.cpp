@@ -634,13 +634,29 @@ void read_source(RecordsetObj& s, Call& c) {
 }
 
 void move_by(RecordsetObj& s, const long steps) {
-    for (long i = 0; i < (steps < 0 ? -steps : steps); ++i) {
-        if (steps > 0) {
-            s.set->move_next();
-        } else {
-            s.set->move_previous();
-        }
+    for (long left = steps; left > 0 && s.set->move_next(); --left) {
     }
+    for (long left = steps; left < 0 && s.set->move_previous(); ++left) {
+    }
+}
+
+long absolute_position(const RecordsetObj& s) {
+    const long position = s.set->absolute_position();
+    if (!s.disconnected || position > 0 || s.set->record_count() == 0) {
+        return position;
+    }
+    return s.set->bof() ? -2 : -3;
+}
+
+void seek_record(RecordsetObj& s, const long unit, const long size) {
+    if (unit < 1) {
+        throw ComError{3001, kBadArgumentText};
+    }
+    s.set->move_first();
+    const auto offset = static_cast<long long>(unit - 1) * size;
+    const auto rows = static_cast<long long>(s.set->record_count());
+    move_by(s, static_cast<long>(std::min(offset, rows)));
+    s.raise_pending();
 }
 
 void write_item(RecordsetObj& s, Call& c) {
@@ -723,14 +739,11 @@ const Table<RecordsetObj>& RecordsetObj::members() {
         {L"AbsolutePosition", 1000,
          [](RecordsetObj& s, Call& c) {
              s.need_open();
-             c.put_long(s.set->absolute_position());
+             c.put_long(absolute_position(s));
          },
          [](RecordsetObj& s, Call& c) {
              s.need_open();
-             const long position = c.to_long(c.count() - 1, 1);
-             s.set->move_first();
-             move_by(s, position - 1);
-             s.raise_pending();
+             seek_record(s, c.to_long(c.count() - 1, 1), 1);
          }},
         {L"ActiveConnection", 1001,
          [](RecordsetObj& s, Call& c) { c.put_object(s.connection.get()); },
@@ -1009,17 +1022,13 @@ const Table<RecordsetObj>& RecordsetObj::members() {
         {L"AbsolutePage", 1047,
          [](RecordsetObj& s, Call& c) {
              s.need_open();
-             const long position = s.set->absolute_position();
-             const long size = std::max<long>(1, s.page_size);
-             c.put_long(position > 0 ? (position - 1) / size + 1 : position);
+             const long position = absolute_position(s);
+             c.put_long(position > 0 ? (position - 1) / s.page_size + 1
+                                     : position);
          },
          [](RecordsetObj& s, Call& c) {
              s.need_open();
-             const long page = c.to_long(c.count() - 1, 1);
-             const long size = std::max<long>(1, s.page_size);
-             s.set->move_first();
-             move_by(s, (page - 1) * size);
-             s.raise_pending();
+             seek_record(s, c.to_long(c.count() - 1, 1), s.page_size);
          }},
         {L"EditMode", 1026,
          [](RecordsetObj& s, Call& c) {
@@ -1048,12 +1057,18 @@ const Table<RecordsetObj>& RecordsetObj::members() {
         {L"PageCount", 1050,
          [](RecordsetObj& s, Call& c) {
              s.need_open();
-             const long size = std::max<long>(1, s.page_size);
-             c.put_long((s.set->record_count() + size - 1) / size);
+             const long rows = s.set->record_count();
+             c.put_long(rows == 0 ? 0 : (rows - 1) / s.page_size + 1);
          },
          nullptr},
         {L"PageSize", 1048, read_long(&RecordsetObj::page_size),
-         write_long(&RecordsetObj::page_size, 10)},
+         [](RecordsetObj& s, Call& c) {
+             const long size = c.to_long(c.count() - 1, 10);
+             if (size < 1) {
+                 throw ComError{3001, kBadArgumentText};
+             }
+             s.page_size = size;
+         }},
         {L"Sort", 1031,
          [](RecordsetObj& s, Call& c) { c.put_text(s.set->sort()); },
          [](RecordsetObj& s, Call& c) {

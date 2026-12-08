@@ -18,6 +18,7 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -333,6 +334,41 @@ void check_disconnected_bookmarks(IDispatch* rs) {
           "Move and Bookmark accept the saved token and Find accepts an enum");
 }
 
+void check_disconnected_paging(IDispatch* rs) {
+    constexpr long biggest = std::numeric_limits<long>::max();
+    constexpr auto bad_argument = static_cast<long>(0x800A0000UL | 3001);
+    Outcome page;
+    check(put(rs, L"PageSize", number(2)) == S_OK &&
+              as_long(call(rs, L"PageCount")) == 2 &&
+              put(rs, L"AbsolutePage", number(2)) == S_OK &&
+              as_long(call(rs, L"AbsolutePosition")) == 3 &&
+              as_long(call(rs, L"AbsolutePage")) == 2,
+          "setting the second page selects its first record");
+    invoke(rs, L"AbsolutePage", DISPATCH_PROPERTYPUT, {number(0)}, page);
+    check(error_number(page) == bad_argument &&
+              as_long(call(rs, L"AbsolutePosition")) == 3,
+          "an invalid page leaves the current record unchanged");
+    Outcome position;
+    invoke(rs, L"AbsolutePosition", DISPATCH_PROPERTYPUT, {number(0)},
+           position);
+    check(error_number(position) == bad_argument &&
+              as_long(call(rs, L"AbsolutePosition")) == 3,
+          "an invalid position leaves the current record unchanged");
+    check(put(rs, L"PageSize", number(biggest)) == S_OK &&
+              as_long(call(rs, L"PageCount")) == 1 &&
+              put(rs, L"AbsolutePage", number(biggest)) == S_OK &&
+              as_long(call(rs, L"AbsolutePosition")) == -3 &&
+              as_long(call(rs, L"AbsolutePage")) == -3,
+          "large page sizes and indexes reach EOF without overflow");
+    check(put(rs, L"AbsolutePosition", number(1)) == S_OK &&
+              call(rs, L"MovePrevious").hr == S_OK &&
+              as_long(call(rs, L"AbsolutePosition")) == -2 &&
+              as_long(call(rs, L"AbsolutePage")) == -2 &&
+              put(rs, L"AbsolutePosition", number(biggest)) == S_OK &&
+              as_long(call(rs, L"AbsolutePosition")) == -3,
+          "absolute navigation distinguishes BOF and EOF");
+}
+
 void check_disconnected_recordset_reads() {
     IDispatch* rs = create(L"WFC.ADODB.Recordset");
     check(rs != nullptr, "create GetString Recordset");
@@ -343,6 +379,12 @@ void check_disconnected_recordset_reads() {
     constexpr auto invalid_count = static_cast<long>(0x800A0000UL | 3219);
     constexpr auto no_record = static_cast<long>(0x800A0000UL | 3021);
     constexpr auto closed = static_cast<long>(0x800A0000UL | 3704);
+    Outcome size;
+    invoke(rs, L"PageSize", DISPATCH_PROPERTYPUT, {number(0)}, size);
+    check(error_number(size) == bad_format &&
+              as_long(call(rs, L"PageSize")) == 10 &&
+              error_number(call(rs, L"AbsolutePage")) == closed,
+          "a closed Recordset still validates its page size");
     check(error_number(call(rs, L"GetString")) == closed &&
               error_number(call(rs, L"GetString", {number(1)})) == bad_format &&
               error_number(call(rs, L"GetString", {number(2), number(0)})) ==
@@ -364,6 +406,10 @@ void check_disconnected_recordset_reads() {
     list->Release();
     check(error_number(call(rs, L"GetString")) == no_record,
           "GetString requires a row in an empty Recordset");
+    check(as_long(call(rs, L"PageCount")) == 0 &&
+              as_long(call(rs, L"AbsolutePosition")) == -1 &&
+              as_long(call(rs, L"AbsolutePage")) == -1,
+          "empty Recordsets have no pages or absolute position");
     check(call(rs, L"AddNew", {text(L"id"), number(1)}).hr == S_OK,
           "create the first GetString row");
     Outcome name;
@@ -401,6 +447,7 @@ void check_disconnected_recordset_reads() {
           "GetString at BOF requires a current row");
     check_get_rows(rs);
     check_disconnected_bookmarks(rs);
+    check_disconnected_paging(rs);
     rs->Release();
 }
 
