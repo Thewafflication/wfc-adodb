@@ -3,7 +3,7 @@
 
 ## Current compatibility status
 
-Version 0.4.4. The library implements a SQLite-backed core, ODBC support and
+Version 0.4.5. The library implements a SQLite-backed core, ODBC support and
 late-bound COM. Some methods return unsupported errors; Microsoft dual-
 interface vtables and connection-point events are absent. Provider coverage
 and VB6 client compatibility remain limited.
@@ -15,6 +15,8 @@ the signed 32-bit limits.
 Disconnected `CompareBookmarks` follows the sorted or filtered view
 while leaving the cursor in place. `Supports` reflects whether the
 disconnected cursor is open and writable.
+Disconnected `Resync` follows the Microsoft cursor's error and empty
+view behavior and leaves pending edits in place.
 
 The [requirements](requirements/README.md) map each supported path to tests.
 See the [completion plan](COMPLETION-PLAN.md) for milestones, increments,

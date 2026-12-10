@@ -131,3 +131,24 @@ Complete the member-level and behavior-level matrix, identify reference
 fixtures and environment details, and resolve scope decisions in the
 [completion plan](COMPLETION-PLAN.md). A test ID in this inventory identifies
 an existing test; it does not imply that all associated behavior is verified.
+
+## Disconnected Resync comparison
+
+An x64 Windows Script Host fixture against Microsoft ADO 10.0
+(`msado15.dll` 10.0.26100.5074) opened Recordsets built from appended
+fields, without assigning an ActiveConnection or SQL source. Both resync
+values, 1 and 2, gave the same outcomes for the following affect modes.
+
+| State | Current (1) | Group (2) | All (3) or all chapters (4) |
+| --- | --- | --- | --- |
+| Closed | 3704 | 3704 | 3704 |
+| Empty or filtered to zero rows | 3021 | 3219 | Success |
+| Current row, including an uncommitted AddNew | 0x80004005 | 3219 | 0x80004005 |
+| BOF or EOF on a view with rows | 3021 | 3219 | 0x80004005 |
+
+An invalid numeric option on an open Recordset returned 3001. A
+nonnumeric string returned 0x80020005. With both arguments omitted,
+the reference used affect mode 3 and resync value 2. The failure for a
+populated view reports insufficient base-table information and leaves
+the cursor and any pending edit intact. TC-0003 covers the disconnected
+COM paths in `tests/adodb_dll_test.cpp`.

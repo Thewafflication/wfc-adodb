@@ -378,6 +378,61 @@ void check_bookmark_comparison(IDispatch* rs) {
           "current requires a row and deleted bookmarks are not comparable");
 }
 
+void check_disconnected_resync() {
+    IDispatch* rs = create(L"WFC.ADODB.Recordset");
+    check(rs != nullptr, "create Resync Recordset");
+    if (rs == nullptr) {
+        return;
+    }
+    constexpr long closed = static_cast<long>(0x800A0000UL | 3704);
+    constexpr long invalid = static_cast<long>(0x800A0000UL | 3001);
+    constexpr long no_record = static_cast<long>(0x800A0000UL | 3021);
+    constexpr long illegal = static_cast<long>(0x800A0000UL | 3219);
+    const auto resync = [rs](long affect, long values) {
+        return call(rs, L"Resync", {number(affect), number(values)});
+    };
+    check(error_number(resync(0, 0)) == closed,
+          "Resync checks closed state before numeric options");
+    auto fields = call(rs, L"Fields");
+    auto* list = as_object(fields);
+    if (list == nullptr) {
+        check(false, "Resync Recordset Fields");
+        rs->Release();
+        return;
+    }
+    check(call(list, L"Append", {text(L"id"), number(3)}).hr == S_OK &&
+              call(rs, L"Open").hr == S_OK,
+          "open local Resync Recordset");
+    list->Release();
+    check(call(rs, L"Resync").hr == S_OK && resync(4, 1).hr == S_OK &&
+              error_number(resync(1, 2)) == no_record &&
+              error_number(resync(2, 1)) == illegal &&
+              error_number(resync(3, 0)) == invalid &&
+              error_number(call(rs, L"Resync", {text(L"invalid")})) ==
+                  DISP_E_TYPEMISMATCH,
+          "empty Resync distinguishes affect modes and invalid arguments");
+    check(call(rs, L"AddNew").hr == S_OK, "begin a pending Resync row");
+    Outcome pending;
+    invoke(rs, L"Collect", DISPATCH_PROPERTYPUT, {text(L"id"), number(7)},
+           pending);
+    check(pending.hr == S_OK &&
+              error_number(call(rs, L"Resync")) == E_FAIL &&
+              as_long(call(rs, L"EditMode")) == 2 &&
+              as_long(call(rs, L"Collect", {text(L"id")})) == 7 &&
+              call(rs, L"Update").hr == S_OK,
+          "Resync fails without a base table and preserves the pending row");
+    check(call(rs, L"MoveFirst").hr == S_OK &&
+              error_number(resync(1, 1)) == E_FAIL &&
+              error_number(call(rs, L"_xResync")) == E_FAIL &&
+              call(rs, L"MovePrevious").hr == S_OK &&
+              error_number(resync(1, 2)) == no_record &&
+              error_number(resync(3, 2)) == E_FAIL &&
+              put(rs, L"Filter", text(L"id = 99")) == S_OK &&
+              call(rs, L"Resync").hr == S_OK,
+          "Resync follows the current and filtered view without repositioning");
+    rs->Release();
+}
+
 void check_disconnected_paging(IDispatch* rs) {
     constexpr long biggest = std::numeric_limits<long>::max();
     constexpr auto bad_argument = static_cast<long>(0x800A0000UL | 3001);
@@ -801,6 +856,7 @@ int main(int argc, char** argv) {
     }
 
     check_disconnected_recordset_reads();
+    check_disconnected_resync();
 
     // A Command with Parameters.
     {

@@ -44,6 +44,11 @@ returned token or the integral `BookmarkEnum` values 0, 1 and 2.
 `GetRows` with an explicit first, last or saved bookmark can resume from
 BOF or EOF. An invalid field selection leaves the cursor in place.
 
+Disconnected `Resync` shall distinguish a closed cursor, a missing
+current row, an unsupported affect group, and a populated view with no
+base table. Resync of all rows on an empty view shall succeed. These
+calls shall leave the cursor and pending edits in place.
+
 Evidence: [TC-0001](../tests/adodb_test.cpp) exercises cursor behavior and
 recordset mutations. [TC-0003](../tests/adodb_dll_test.cpp) covers the
 late-bound recordset, `GetString`, `GetRows` and persistence paths.

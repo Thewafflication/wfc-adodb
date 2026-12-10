@@ -186,6 +186,45 @@ void compare_disconnected_bookmarks(RecordsetObj &recordset, Call &call) {
     call.put_long(*order);
 }
 
+void resync_recordset(RecordsetObj& recordset, Call& call) {
+    // Connected recordsets keep their existing path. A disconnected cursor
+    // can validate the operation but has no base table to refresh from.
+    if (!recordset.disconnected && recordset.set->state() != adStateClosed) {
+        return;
+    }
+    const auto enum_argument = [&call](std::size_t index, LONG fallback) {
+        if (!call.has(index)) {
+            return fallback;
+        }
+        const Var value = dereferenced(call.args[index]);
+        Var number;
+        const HRESULT hr = VariantChangeType(number.get(), &value.ref(),
+                                             VARIANT_NOVALUEPROP, VT_I4);
+        if (FAILED(hr)) {
+            throw ComError{hr, "Type mismatch."};
+        }
+        return number.ref().lVal;
+    };
+    constexpr LONG current = 1, group = 2, all = 3, all_chapters = 4;
+    const LONG affect = enum_argument(0, all);
+    const LONG values = enum_argument(1, 2);
+    recordset.need_open();
+    if (affect < current || affect > all_chapters || values < 1 || values > 2) {
+        throw ComError{3001, kBadArgumentText};
+    }
+    if (affect == group) {
+        throw ComError{3219, "Operation is not allowed in this context."};
+    }
+    if (affect == current) {
+        recordset.need_record();
+    }
+    if (recordset.set->record_count() != 0) {
+        throw ComError{E_FAIL,
+                       "Insufficient base table information for updating "
+                       "or refreshing."};
+    }
+}
+
 // Sets the fields named in FieldList (a name, or an array of names or
 // positions) to Values on the current row.
 void set_fields(RecordsetObj& s, const VARIANT& names, const VARIANT& values) {
@@ -1065,7 +1104,7 @@ const Table<RecordsetObj>& RecordsetObj::members() {
              s.run(s.source, s.source_values);
          },
          nullptr},
-        {L"_xResync", 1610809378, [](RecordsetObj&, Call&) {}, nullptr},
+        {L"_xResync", 1610809378, resync_recordset, nullptr},
         {L"Update", 1025,
          [](RecordsetObj& s, Call& c) {
              s.need_editable();
@@ -1280,7 +1319,7 @@ const Table<RecordsetObj>& RecordsetObj::members() {
          },
          nullptr},
         {L"Clone", 1034, make_clone, nullptr},
-        {L"Resync", 1024, [](RecordsetObj&, Call&) {}, nullptr},
+        {L"Resync", 1024, resync_recordset, nullptr},
         {L"Seek", 1066,
          [](RecordsetObj&, Call&) { throw ComError{3251, kUnsupportedText}; },
          nullptr},
